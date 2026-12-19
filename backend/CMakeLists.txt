@@ -11,6 +11,8 @@ add_executable(pathfinder
     src/Graph.cpp
     src/BFS.cpp
     src/Dijkstra.cpp
+    src/AStar.cpp
+    src/GeoUtils.cpp
 )
 
 target_include_directories(pathfinder PRIVATE include)

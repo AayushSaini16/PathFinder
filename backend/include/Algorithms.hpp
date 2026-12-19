@@ -17,4 +17,10 @@ namespace Algorithms {
         NodeId destination
     );
 
+    RouteResult aStar(
+        const Graph& graph,
+        NodeId source,
+        NodeId destination
+    );
+
 }

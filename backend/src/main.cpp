@@ -4,6 +4,9 @@
 #include <iomanip>
 #include <iostream>
 
+#include "GeoUtils.hpp"
+#include <cmath>
+
 void printResult(const RouteResult& result) {
 
     std::cout << "\n===== ROUTE RESULT =====\n";
@@ -66,9 +69,9 @@ int main() {
 
     graph.addNode(1, 28.6090, 77.0340);
     graph.addNode(2, 28.6100, 77.0360);
-    graph.addNode(3, 28.6120, 77.0380);
-    graph.addNode(4, 28.6130, 77.0400);
-    graph.addNode(5, 28.6150, 77.0420);
+    graph.addNode(3, 28.6110, 77.0370);
+    graph.addNode(4, 28.6120, 77.0390);
+    graph.addNode(5, 28.6140, 77.0410);
 
     // Create roads
 
@@ -94,6 +97,56 @@ int main() {
     printResult(bfsResult);
 
     printResult(dijkstraResult);
+
+        // Execute A* algorithm
+
+    RouteResult aStarResult =
+        Algorithms::aStar(graph, 1, 5);
+
+    printResult(aStarResult);
+
+    // Calculate direct geographical distance
+
+    double directDistance =
+        GeoUtils::haversine(
+            graph.getNode(1),
+            graph.getNode(5)
+        );
+
+    std::cout << "\nDirect geographical distance: "
+              << directDistance
+              << " metres\n";
+
+    // Verify shortest path consistency
+
+    if (dijkstraResult.found &&
+        aStarResult.found) {
+
+        double difference = std::abs(
+            dijkstraResult.totalDistance -
+            aStarResult.totalDistance
+        );
+
+        if (difference < 1e-6) {
+
+            std::cout
+                << "Shortest path verification: PASSED\n";
+
+        } else {
+
+            std::cout
+                << "Shortest path verification: FAILED\n";
+
+            return 1;
+        }
+
+    } else {
+
+        std::cout
+            << "Expected route was not found.\n";
+
+        return 1;
+    }
 
     // Compare route distances
 
@@ -148,6 +201,26 @@ int main() {
 
     printResult(
         Algorithms::dijkstra(graph, 1, 99)
+    );
+
+        // A* edge case tests
+
+    std::cout << "\nTEST 5: A* Unreachable Route\n";
+
+    printResult(
+        Algorithms::aStar(graph, 5, 1)
+    );
+
+    std::cout << "\nTEST 6: A* Same Location\n";
+
+    printResult(
+        Algorithms::aStar(graph, 2, 2)
+    );
+
+    std::cout << "\nTEST 7: A* Invalid Node\n";
+
+    printResult(
+        Algorithms::aStar(graph, 1, 99)
     );
 
     return 0;
