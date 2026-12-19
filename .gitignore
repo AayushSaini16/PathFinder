@@ -1,0 +1,30 @@
+# Build directories
+build/
+cmake-build-*/
+
+# Executables
+*.exe
+*.o
+*.obj
+*.dll
+*.a
+
+# Editor configuration
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+.venv/
+*.pyc
+
+# Environment variables
+.env
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.log
+*.tmp
