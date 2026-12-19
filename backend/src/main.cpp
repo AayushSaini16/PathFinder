@@ -1,6 +1,58 @@
+#include "Graph.hpp"
+#include "Algorithms.hpp"
+
+#include <iomanip>
 #include <iostream>
 
-#include "Graph.hpp"
+void printResult(const RouteResult& result) {
+
+    std::cout << "\n===== ROUTE RESULT =====\n";
+
+    std::cout << "Algorithm: "
+              << result.algorithm << '\n';
+
+    if (!result.found) {
+
+        std::cout << "No route found.\n";
+
+        return;
+    }
+
+    std::cout << "Path: ";
+
+    for (std::size_t i = 0;
+         i < result.path.size();
+         i++) {
+
+        std::cout << result.path[i];
+
+        if (i + 1 < result.path.size()) {
+
+            std::cout << " -> ";
+        }
+    }
+
+    std::cout << "\nDistance: "
+              << result.totalDistance
+              << " metres\n";
+
+    std::cout << "Number of edges: "
+              << result.path.size() - 1
+              << '\n';
+
+    std::cout << "Nodes explored: "
+              << result.nodesExplored
+              << '\n';
+
+    std::cout << std::fixed
+              << std::setprecision(6);
+
+    std::cout << "Execution time: "
+              << result.executionTimeMs
+              << " ms\n";
+
+    std::cout << std::defaultfloat;
+}
 
 int main() {
 
@@ -10,7 +62,7 @@ int main() {
 
     Graph graph;
 
-    // Create five sample junctions
+    // Create junctions
 
     graph.addNode(1, 28.6090, 77.0340);
     graph.addNode(2, 28.6100, 77.0360);
@@ -18,7 +70,7 @@ int main() {
     graph.addNode(4, 28.6130, 77.0400);
     graph.addNode(5, 28.6150, 77.0420);
 
-    // Create sample roads
+    // Create roads
 
     graph.addEdge(1, 2, 400);
     graph.addEdge(1, 3, 700);
@@ -27,30 +79,39 @@ int main() {
     graph.addEdge(3, 4, 300);
     graph.addEdge(4, 5, 500);
 
-    // Display graph
-
     graph.printGraph();
 
-    // Test duplicate node rejection
+    // Test 1: Normal route
 
-    bool duplicate = graph.addNode(
-        1, 28.6090, 77.0340
+    std::cout << "\nTEST 1: Normal Route\n";
+
+    printResult(
+        Algorithms::bfs(graph, 1, 5)
     );
 
-    std::cout << "\nDuplicate node accepted: "
-              << std::boolalpha
-              << duplicate
-              << '\n';
+    // Test 2: Unreachable destination
 
-    // Test invalid road rejection
+    std::cout << "\nTEST 2: Unreachable Route\n";
 
-    bool invalidRoad = graph.addEdge(
-        1, 99, 500
+    printResult(
+        Algorithms::bfs(graph, 5, 1)
     );
 
-    std::cout << "Invalid road accepted: "
-              << invalidRoad
-              << '\n';
+    // Test 3: Same source and destination
+
+    std::cout << "\nTEST 3: Same Location\n";
+
+    printResult(
+        Algorithms::bfs(graph, 2, 2)
+    );
+
+    // Test 4: Invalid destination
+
+    std::cout << "\nTEST 4: Invalid Node\n";
+
+    printResult(
+        Algorithms::bfs(graph, 1, 99)
+    );
 
     return 0;
 }
