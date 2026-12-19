@@ -11,4 +11,10 @@ namespace Algorithms {
         NodeId destination
     );
 
+    RouteResult dijkstra(
+        const Graph& graph,
+        NodeId source,
+        NodeId destination
+    );
+
 }

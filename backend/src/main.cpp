@@ -81,28 +81,65 @@ int main() {
 
     graph.printGraph();
 
-    // Test 1: Normal route
+        // Test 1: Compare BFS and Dijkstra
 
-    std::cout << "\nTEST 1: Normal Route\n";
+    std::cout << "\nTEST 1: Algorithm Comparison\n";
 
-    printResult(
-        Algorithms::bfs(graph, 1, 5)
-    );
+    RouteResult bfsResult =
+        Algorithms::bfs(graph, 1, 5);
+
+    RouteResult dijkstraResult =
+        Algorithms::dijkstra(graph, 1, 5);
+
+    printResult(bfsResult);
+
+    printResult(dijkstraResult);
+
+    // Compare route distances
+
+    if (bfsResult.found &&
+        dijkstraResult.found) {
+
+        double savedDistance =
+            bfsResult.totalDistance -
+            dijkstraResult.totalDistance;
+
+        std::cout << "\nDistance saved: "
+                  << savedDistance
+                  << " metres\n";
+
+        if (bfsResult.totalDistance > 0) {
+
+            double improvement =
+                (savedDistance /
+                 bfsResult.totalDistance) * 100.0;
+
+            std::cout << std::fixed
+                      << std::setprecision(2);
+
+            std::cout << "Distance reduction: "
+                      << improvement
+                      << "%\n";
+
+            std::cout << std::defaultfloat
+                      << std::setprecision(6);
+        }
+    }
 
     // Test 2: Unreachable destination
 
     std::cout << "\nTEST 2: Unreachable Route\n";
 
     printResult(
-        Algorithms::bfs(graph, 5, 1)
+        Algorithms::dijkstra(graph, 5, 1)
     );
 
-    // Test 3: Same source and destination
+    // Test 3: Same location
 
     std::cout << "\nTEST 3: Same Location\n";
 
     printResult(
-        Algorithms::bfs(graph, 2, 2)
+        Algorithms::dijkstra(graph, 2, 2)
     );
 
     // Test 4: Invalid destination
@@ -110,7 +147,7 @@ int main() {
     std::cout << "\nTEST 4: Invalid Node\n";
 
     printResult(
-        Algorithms::bfs(graph, 1, 99)
+        Algorithms::dijkstra(graph, 1, 99)
     );
 
     return 0;

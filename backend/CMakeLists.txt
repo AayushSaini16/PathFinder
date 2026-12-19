@@ -10,6 +10,7 @@ add_executable(pathfinder
     src/main.cpp
     src/Graph.cpp
     src/BFS.cpp
+    src/Dijkstra.cpp
 )
 
 target_include_directories(pathfinder PRIVATE include)
