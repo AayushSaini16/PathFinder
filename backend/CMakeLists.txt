@@ -64,3 +64,46 @@ foreach(target pathfinder benchmark)
     )
 
 endforeach()
+
+# REST API Server
+
+add_executable(
+    pathfinder_server
+    src/Server.cpp
+)
+
+target_include_directories(
+    pathfinder_server SYSTEM PRIVATE
+    external
+)
+
+target_link_libraries(
+    pathfinder_server PRIVATE
+    routing_engine
+)
+
+target_compile_options(
+    pathfinder_server PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+)
+
+# Windows socket dependencies
+
+if(WIN32)
+
+    target_compile_definitions(
+        pathfinder_server PRIVATE
+        WIN32_LEAN_AND_MEAN
+        NOMINMAX
+        _WIN32_WINNT=0x0A00
+    )
+
+    target_link_libraries(
+        pathfinder_server PRIVATE
+        ws2_32
+        crypt32
+    )
+
+endif()
