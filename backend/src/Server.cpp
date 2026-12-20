@@ -9,6 +9,12 @@
 #include <iostream>
 #include <string>
 
+#include "Algorithms.hpp"
+#include "GeoUtils.hpp"
+
+#include <cmath>
+#include <limits>
+
 using json = nlohmann::json;
 
 
@@ -99,9 +105,12 @@ int main() {
                      "C++ geographic routing engine"},
 
                     {"endpoints", {
-                        "/health",
-                        "/api/v1/stats"
-                    }}
+    "/health",
+    "/api/v1/stats",
+    "/api/v1/node/{id}",
+    "/api/v1/nearest",
+    "/api/v1/route"
+}}
                 };
 
                 sendJson(response, data);
@@ -169,6 +178,391 @@ int main() {
 
 
         // Handle unknown endpoints
+
+                // Retrieve node information
+
+        server.Get(
+            R"(/api/v1/node/(\d+))",
+
+            [&graph](
+                const httplib::Request& request,
+                httplib::Response& response
+            ) {
+
+                NodeId id;
+
+                try {
+
+                    id = std::stoll(
+                        request.matches[1].str()
+                    );
+
+                } catch (const std::exception&) {
+
+                    sendJson(
+                        response,
+                        {{"error", "Invalid node ID"}},
+                        400
+                    );
+
+                    return;
+                }
+
+                if (!graph.hasNode(id)) {
+
+                    sendJson(
+                        response,
+                        {{"error", "Node not found"}},
+                        404
+                    );
+
+                    return;
+                }
+
+                const Node& node =
+                    graph.getNode(id);
+
+                json data = {
+
+                    {"node_id", node.id},
+
+                    {"latitude", node.latitude},
+
+                    {"longitude", node.longitude},
+
+                    {"outgoing_edges",
+                     graph.getNeighbors(id).size()}
+                };
+
+                sendJson(response, data);
+            }
+        );
+
+                // Find nearest road junction
+
+        server.Get(
+            "/api/v1/nearest",
+
+            [&graph](
+                const httplib::Request& request,
+                httplib::Response& response
+            ) {
+
+                if (!request.has_param("lat") ||
+                    !request.has_param("lon")) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Both lat and lon are required"}
+                        },
+                        400
+                    );
+
+                    return;
+                }
+
+                double latitude;
+                double longitude;
+
+                try {
+
+                    const auto latText =
+                        request.get_param_value("lat");
+
+                    const auto lonText =
+                        request.get_param_value("lon");
+
+                    std::size_t latEnd = 0;
+                    std::size_t lonEnd = 0;
+
+                    latitude = std::stod(
+                        latText,
+                        &latEnd
+                    );
+
+                    longitude = std::stod(
+                        lonText,
+                        &lonEnd
+                    );
+
+                    if (latEnd != latText.size() ||
+                        lonEnd != lonText.size() ||
+                        !std::isfinite(latitude) ||
+                        !std::isfinite(longitude) ||
+                        latitude < -90.0 ||
+                        latitude > 90.0 ||
+                        longitude < -180.0 ||
+                        longitude > 180.0) {
+
+                        throw std::invalid_argument(
+                            "Invalid coordinates"
+                        );
+                    }
+
+                } catch (const std::exception&) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Invalid latitude or longitude"}
+                        },
+                        400
+                    );
+
+                    return;
+                }
+
+                const auto nearest =
+                    GeoUtils::findNearestNode(
+                        graph,
+                        latitude,
+                        longitude
+                    );
+
+                const Node& node =
+                    graph.getNode(nearest.nodeId);
+
+                json data = {
+
+                    {"node_id", node.id},
+
+                    {"latitude", node.latitude},
+
+                    {"longitude", node.longitude},
+
+                    {"distance_metres",
+                     nearest.distance}
+                };
+
+                sendJson(response, data);
+            }
+        );
+
+                // Calculate route
+
+        server.Post(
+            "/api/v1/route",
+
+            [&graph](
+                const httplib::Request& request,
+                httplib::Response& response
+            ) {
+
+                json body = json::parse(
+                    request.body,
+                    nullptr,
+                    false
+                );
+
+                if (body.is_discarded() ||
+                    !body.is_object()) {
+
+                    sendJson(
+                        response,
+                        {{"error", "Invalid JSON body"}},
+                        400
+                    );
+
+                    return;
+                }
+
+                // Validate required fields
+
+                if (!body.contains("source") ||
+                    !body.contains("destination") ||
+                    !body.contains("algorithm")) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "source, destination and algorithm are required"}
+                        },
+                        400
+                    );
+
+                    return;
+                }
+
+                // Validate node IDs
+
+                auto validId = [](const json& value) {
+
+                    if (value.is_number_unsigned()) {
+
+                        return value.get<std::uint64_t>()
+                            <= static_cast<std::uint64_t>(
+                                std::numeric_limits<NodeId>::max()
+                            );
+                    }
+
+                    return value.is_number_integer()
+                        && value.get<NodeId>() > 0;
+                };
+
+                if (!validId(body["source"]) ||
+                    !validId(body["destination"]) ||
+                    !body["algorithm"].is_string()) {
+
+                    sendJson(
+                        response,
+                        {{"error", "Invalid input types"}},
+                        400
+                    );
+
+                    return;
+                }
+
+                const NodeId source =
+                    body["source"].get<NodeId>();
+
+                const NodeId destination =
+                    body["destination"].get<NodeId>();
+
+                const std::string algorithm =
+                    body["algorithm"].get<std::string>();
+
+                if (source <= 0 || destination <= 0) {
+
+                    sendJson(
+                        response,
+                        {{"error", "Node IDs must be positive"}},
+                        400
+                    );
+
+                    return;
+                }
+
+                // Check node existence
+
+                if (!graph.hasNode(source) ||
+                    !graph.hasNode(destination)) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Source or destination not found"}
+                        },
+                        404
+                    );
+
+                    return;
+                }
+
+                RouteResult result;
+
+                // Select routing algorithm
+
+                if (algorithm == "bfs") {
+
+                    result = Algorithms::bfs(
+                        graph,
+                        source,
+                        destination
+                    );
+
+                } else if (algorithm == "dijkstra") {
+
+                    result = Algorithms::dijkstra(
+                        graph,
+                        source,
+                        destination
+                    );
+
+                } else if (algorithm == "astar") {
+
+                    result = Algorithms::aStar(
+                        graph,
+                        source,
+                        destination
+                    );
+
+                } else {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Supported algorithms: bfs, dijkstra, astar"}
+                        },
+                        400
+                    );
+
+                    return;
+                }
+
+                // Handle unreachable destinations
+
+                if (!result.found) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"found", false},
+                            {"error", "No route available"}
+                        },
+                        404
+                    );
+
+                    return;
+                }
+
+                // Convert junction IDs into coordinates
+
+                json coordinates = json::array();
+
+                for (NodeId id : result.path) {
+
+                    const Node& node =
+                        graph.getNode(id);
+
+                    coordinates.push_back({
+
+                        node.latitude,
+
+                        node.longitude
+                    });
+                }
+
+                // Construct final response
+
+                json data = {
+
+                    {"found", true},
+
+                    {"algorithm", result.algorithm},
+
+                    {"source", source},
+
+                    {"destination", destination},
+
+                    {"distance_metres",
+                     result.totalDistance},
+
+                    {"distance_km",
+                     result.totalDistance / 1000.0},
+
+                    {"road_segments",
+                     result.path.size() - 1},
+
+                    {"nodes_explored",
+                     result.nodesExplored},
+
+                    {"execution_time_ms",
+                     result.executionTimeMs},
+
+                    {"path", result.path},
+
+                    {"coordinates", coordinates}
+                };
+
+                sendJson(response, data);
+            }
+        );
 
         server.set_error_handler(
             [](const httplib::Request&,

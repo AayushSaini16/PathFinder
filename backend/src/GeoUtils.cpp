@@ -3,6 +3,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include <limits>
+#include <stdexcept>
+
 namespace {
 
     constexpr double PI =
@@ -61,4 +64,68 @@ double GeoUtils::haversine(
         );
 
     return EARTH_RADIUS * c;
+}
+
+GeoUtils::NearestNodeResult
+GeoUtils::findNearestNode(
+    const Graph& graph,
+    double latitude,
+    double longitude
+) {
+
+    if (!std::isfinite(latitude) ||
+        !std::isfinite(longitude) ||
+        latitude < -90.0 ||
+        latitude > 90.0 ||
+        longitude < -180.0 ||
+        longitude > 180.0) {
+
+        throw std::invalid_argument(
+            "Invalid geographical coordinates"
+        );
+    }
+
+    if (graph.getNodeCount() == 0) {
+
+        throw std::runtime_error(
+            "Graph is empty"
+        );
+    }
+
+    Node target{
+        0,
+        latitude,
+        longitude
+    };
+
+    NodeId nearestId = 0;
+
+    double minimumDistance =
+        std::numeric_limits<double>::infinity();
+
+    const auto nodeIds =
+        graph.getAllNodeIds();
+
+    for (NodeId id : nodeIds) {
+
+        const Node& currentNode =
+            graph.getNode(id);
+
+        const double distance =
+            haversine(target, currentNode);
+
+        if (distance < minimumDistance ||
+            (distance == minimumDistance &&
+             id < nearestId)) {
+
+            minimumDistance = distance;
+
+            nearestId = id;
+        }
+    }
+
+    return {
+        nearestId,
+        minimumDistance
+    };
 }

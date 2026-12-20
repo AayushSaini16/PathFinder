@@ -11,4 +11,17 @@ namespace GeoUtils {
         const Node& second
     );
 
+    struct NearestNodeResult {
+
+        NodeId nodeId;
+
+        double distance;
+    };
+
+    NearestNodeResult findNearestNode(
+        const Graph& graph,
+        double latitude,
+        double longitude
+    );
+
 }
