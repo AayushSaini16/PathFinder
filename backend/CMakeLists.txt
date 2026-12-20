@@ -6,8 +6,10 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(pathfinder
-    src/main.cpp
+
+# Shared routing engine
+
+add_library(routing_engine STATIC
     src/Graph.cpp
     src/BFS.cpp
     src/Dijkstra.cpp
@@ -16,10 +18,49 @@ add_executable(pathfinder
     src/DataLoader.cpp
 )
 
-target_include_directories(pathfinder PRIVATE include)
+target_include_directories(
+    routing_engine PUBLIC include
+)
 
-target_compile_options(pathfinder PRIVATE
+target_compile_options(
+    routing_engine PRIVATE
     -Wall
     -Wextra
     -Wpedantic
 )
+
+
+# Main application
+
+add_executable(
+    pathfinder
+    src/main.cpp
+)
+
+target_link_libraries(
+    pathfinder PRIVATE routing_engine
+)
+
+
+# Benchmark application
+
+add_executable(
+    benchmark
+    src/Benchmark.cpp
+)
+
+target_link_libraries(
+    benchmark PRIVATE routing_engine
+)
+
+
+foreach(target pathfinder benchmark)
+
+    target_compile_options(
+        ${target} PRIVATE
+        -Wall
+        -Wextra
+        -Wpedantic
+    )
+
+endforeach()

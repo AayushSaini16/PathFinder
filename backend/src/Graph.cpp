@@ -167,3 +167,17 @@ void Graph::printGraph() const {
               << getEdgeCount()
               << '\n';
 }
+
+std::vector<NodeId> Graph::getAllNodeIds() const {
+
+    std::vector<NodeId> ids;
+
+    ids.reserve(nodes.size());
+
+    for (const auto& entry : nodes) {
+
+        ids.push_back(entry.first);
+    }
+
+    return ids;
+}

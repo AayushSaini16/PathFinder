@@ -32,6 +32,8 @@ private:
 
 public:
 
+    std::vector<NodeId> getAllNodeIds() const;
+
     // Add a new location
     bool addNode(
         NodeId id,
