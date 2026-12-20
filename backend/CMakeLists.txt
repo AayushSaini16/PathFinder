@@ -13,6 +13,7 @@ add_executable(pathfinder
     src/Dijkstra.cpp
     src/AStar.cpp
     src/GeoUtils.cpp
+    src/DataLoader.cpp
 )
 
 target_include_directories(pathfinder PRIVATE include)

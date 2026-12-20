@@ -46,9 +46,9 @@ bool Graph::addEdge(
     NodeId source,
     NodeId destination,
     double distance,
-    bool bidirectional
+    bool bidirectional,
+    std::int64_t edgeId
 ) {
-    // Both junctions must exist
 
     if (!hasNode(source) ||
         !hasNode(destination)) {
@@ -56,32 +56,32 @@ bool Graph::addEdge(
         return false;
     }
 
-    // Reject invalid distances
-
     if (!std::isfinite(distance) ||
         distance <= 0.0) {
 
         return false;
     }
 
-    // Add forward road
+    // Imported edge IDs represent directed roads
+
+    if (bidirectional && edgeId != 0) {
+
+        return false;
+    }
 
     adjacencyList.at(source).push_back(
-        Edge{destination, distance}
+        Edge{destination, distance, edgeId}
     );
-
-    // Add reverse road if required
 
     if (bidirectional) {
 
         adjacencyList.at(destination).push_back(
-            Edge{source, distance}
+            Edge{source, distance, 0}
         );
     }
 
     return true;
 }
-
 
 // Check whether a junction exists
 

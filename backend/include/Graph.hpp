@@ -17,6 +17,7 @@ struct Node {
 struct Edge {
     NodeId destination;
     double distance;
+    std::int64_t edgeId = 0;
 };
 
 // Manages the road network
@@ -40,11 +41,12 @@ public:
 
     // Add a road connection
     bool addEdge(
-        NodeId source,
-        NodeId destination,
-        double distance,
-        bool bidirectional = false
-    );
+    NodeId source,
+    NodeId destination,
+    double distance,
+    bool bidirectional = false,
+    std::int64_t edgeId = 0
+);
 
     // Check whether a node exists
     bool hasNode(NodeId id) const;

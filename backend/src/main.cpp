@@ -1,18 +1,23 @@
 #include "Graph.hpp"
 #include "Algorithms.hpp"
+#include "DataLoader.hpp"
+#include "GeoUtils.hpp"
 
+#include <chrono>
+#include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <stdexcept>
 
-#include "GeoUtils.hpp"
-#include <cmath>
 
 void printResult(const RouteResult& result) {
 
-    std::cout << "\n===== ROUTE RESULT =====\n";
+    std::cout << "\n============================\n";
 
     std::cout << "Algorithm: "
               << result.algorithm << '\n';
+
+    std::cout << "============================\n";
 
     if (!result.found) {
 
@@ -20,6 +25,31 @@ void printResult(const RouteResult& result) {
 
         return;
     }
+
+    std::cout << std::fixed
+              << std::setprecision(3);
+
+    std::cout << "Distance: "
+              << result.totalDistance
+              << " metres\n";
+
+    std::cout << "Distance: "
+              << result.totalDistance / 1000.0
+              << " km\n";
+
+    std::cout << "Road segments: "
+              << result.path.size() - 1
+              << '\n';
+
+    std::cout << "Nodes explored: "
+              << result.nodesExplored
+              << '\n';
+
+    std::cout << std::setprecision(6);
+
+    std::cout << "Execution time: "
+              << result.executionTimeMs
+              << " ms\n";
 
     std::cout << "Path: ";
 
@@ -35,193 +65,175 @@ void printResult(const RouteResult& result) {
         }
     }
 
-    std::cout << "\nDistance: "
-              << result.totalDistance
-              << " metres\n";
-
-    std::cout << "Number of edges: "
-              << result.path.size() - 1
-              << '\n';
-
-    std::cout << "Nodes explored: "
-              << result.nodesExplored
-              << '\n';
-
-    std::cout << std::fixed
-              << std::setprecision(6);
-
-    std::cout << "Execution time: "
-              << result.executionTimeMs
-              << " ms\n";
-
-    std::cout << std::defaultfloat;
+    std::cout << '\n';
 }
+
 
 int main() {
 
-    std::cout << "==============================\n";
-    std::cout << "       PathFinder v1.0\n";
-    std::cout << "==============================\n";
+    try {
 
-    Graph graph;
+        using Clock = std::chrono::steady_clock;
 
-    // Create junctions
+        std::cout << "==============================\n";
+        std::cout << "       PathFinder v1.0\n";
+        std::cout << "==============================\n";
 
-    graph.addNode(1, 28.6090, 77.0340);
-    graph.addNode(2, 28.6100, 77.0360);
-    graph.addNode(3, 28.6110, 77.0370);
-    graph.addNode(4, 28.6120, 77.0390);
-    graph.addNode(5, 28.6140, 77.0410);
+        std::cout << "\nLoading Dwarka road network...\n";
 
-    // Create roads
+        const auto start = Clock::now();
 
-    graph.addEdge(1, 2, 400);
-    graph.addEdge(1, 3, 700);
-    graph.addEdge(2, 3, 200);
-    graph.addEdge(2, 4, 600);
-    graph.addEdge(3, 4, 300);
-    graph.addEdge(4, 5, 500);
-
-    graph.printGraph();
-
-        // Test 1: Compare BFS and Dijkstra
-
-    std::cout << "\nTEST 1: Algorithm Comparison\n";
-
-    RouteResult bfsResult =
-        Algorithms::bfs(graph, 1, 5);
-
-    RouteResult dijkstraResult =
-        Algorithms::dijkstra(graph, 1, 5);
-
-    printResult(bfsResult);
-
-    printResult(dijkstraResult);
-
-        // Execute A* algorithm
-
-    RouteResult aStarResult =
-        Algorithms::aStar(graph, 1, 5);
-
-    printResult(aStarResult);
-
-    // Calculate direct geographical distance
-
-    double directDistance =
-        GeoUtils::haversine(
-            graph.getNode(1),
-            graph.getNode(5)
+        Graph graph = DataLoader::loadGraph(
+            "data/nodes.csv",
+            "data/edges.csv"
         );
 
-    std::cout << "\nDirect geographical distance: "
-              << directDistance
-              << " metres\n";
+        const auto end = Clock::now();
 
-    // Verify shortest path consistency
+        double loadingTime =
+            std::chrono::duration<double, std::milli>(
+                end - start
+            ).count();
 
-    if (dijkstraResult.found &&
-        aStarResult.found) {
+        std::cout << "\n===== NETWORK STATISTICS =====\n";
+
+        std::cout << "Total nodes: "
+                  << graph.getNodeCount()
+                  << '\n';
+
+        std::cout << "Total directed edges: "
+                  << graph.getEdgeCount()
+                  << '\n';
+
+        std::cout << "Loading time: "
+                  << loadingTime
+                  << " ms\n";
+
+
+        // Real OpenStreetMap junction IDs
+
+        const NodeId source = 249824218;
+
+        const NodeId destination = 249824242;
+
+
+        std::cout << "\n===== ROUTE REQUEST =====\n";
+
+        std::cout << "Source: "
+                  << source << '\n';
+
+        std::cout << "Destination: "
+                  << destination << '\n';
+
+        double directDistance =
+            GeoUtils::haversine(
+                graph.getNode(source),
+                graph.getNode(destination)
+            );
+
+        std::cout << "Direct distance: "
+                  << directDistance
+                  << " metres\n";
+
+
+        // Run all three algorithms
+
+        RouteResult bfsResult =
+            Algorithms::bfs(
+                graph,
+                source,
+                destination
+            );
+
+        RouteResult dijkstraResult =
+            Algorithms::dijkstra(
+                graph,
+                source,
+                destination
+            );
+
+        RouteResult aStarResult =
+            Algorithms::aStar(
+                graph,
+                source,
+                destination
+            );
+
+
+        printResult(bfsResult);
+
+        printResult(dijkstraResult);
+
+        printResult(aStarResult);
+
+
+        // Verify routing correctness
+
+        std::cout << "\n===== VERIFICATION =====\n";
+
+        if (!bfsResult.found ||
+            !dijkstraResult.found ||
+            !aStarResult.found) {
+
+            throw std::runtime_error(
+                "Expected a reachable destination"
+            );
+        }
 
         double difference = std::abs(
             dijkstraResult.totalDistance -
             aStarResult.totalDistance
         );
 
-        if (difference < 1e-6) {
+        if (difference > 1e-6) {
 
-            std::cout
-                << "Shortest path verification: PASSED\n";
-
-        } else {
-
-            std::cout
-                << "Shortest path verification: FAILED\n";
-
-            return 1;
+            throw std::runtime_error(
+                "Dijkstra and A* distances differ"
+            );
         }
 
-    } else {
+        if (dijkstraResult.totalDistance >
+            bfsResult.totalDistance + 1e-6) {
+
+            throw std::runtime_error(
+                "Dijkstra returned a longer route than BFS"
+            );
+        }
 
         std::cout
-            << "Expected route was not found.\n";
+            << "Shortest distance verification: PASSED\n";
 
-        return 1;
-    }
 
-    // Compare route distances
+        // Compare explored nodes
 
-    if (bfsResult.found &&
-        dijkstraResult.found) {
+        if (dijkstraResult.nodesExplored > 0) {
 
-        double savedDistance =
-            bfsResult.totalDistance -
-            dijkstraResult.totalDistance;
-
-        std::cout << "\nDistance saved: "
-                  << savedDistance
-                  << " metres\n";
-
-        if (bfsResult.totalDistance > 0) {
-
-            double improvement =
-                (savedDistance /
-                 bfsResult.totalDistance) * 100.0;
+            double reduction =
+                100.0 * (
+                    1.0 -
+                    static_cast<double>(
+                        aStarResult.nodesExplored
+                    ) /
+                    dijkstraResult.nodesExplored
+                );
 
             std::cout << std::fixed
                       << std::setprecision(2);
 
-            std::cout << "Distance reduction: "
-                      << improvement
-                      << "%\n";
-
-            std::cout << std::defaultfloat
-                      << std::setprecision(6);
+            std::cout
+                << "A* node exploration reduction: "
+                << reduction
+                << "%\n";
         }
+
+    } catch (const std::exception& error) {
+
+        std::cerr << "\nError: "
+                  << error.what()
+                  << '\n';
+
+        return 1;
     }
-
-    // Test 2: Unreachable destination
-
-    std::cout << "\nTEST 2: Unreachable Route\n";
-
-    printResult(
-        Algorithms::dijkstra(graph, 5, 1)
-    );
-
-    // Test 3: Same location
-
-    std::cout << "\nTEST 3: Same Location\n";
-
-    printResult(
-        Algorithms::dijkstra(graph, 2, 2)
-    );
-
-    // Test 4: Invalid destination
-
-    std::cout << "\nTEST 4: Invalid Node\n";
-
-    printResult(
-        Algorithms::dijkstra(graph, 1, 99)
-    );
-
-        // A* edge case tests
-
-    std::cout << "\nTEST 5: A* Unreachable Route\n";
-
-    printResult(
-        Algorithms::aStar(graph, 5, 1)
-    );
-
-    std::cout << "\nTEST 6: A* Same Location\n";
-
-    printResult(
-        Algorithms::aStar(graph, 2, 2)
-    );
-
-    std::cout << "\nTEST 7: A* Invalid Node\n";
-
-    printResult(
-        Algorithms::aStar(graph, 1, 99)
-    );
 
     return 0;
 }

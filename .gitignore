@@ -28,3 +28,12 @@ Thumbs.db
 # Temporary files
 *.log
 *.tmp
+
+# OpenStreetMap download cache
+cache/
+
+# Raw geographical data
+*.graphml
+
+# Generated road network datasets
+data/*.csv
