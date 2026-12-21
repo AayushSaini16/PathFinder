@@ -182,6 +182,18 @@ std::cout << "Geometry points: "
 
         httplib::Server server;
 
+                // Serve frontend static files
+
+        if (!server.set_mount_point(
+                "/app",
+                "./frontend"
+            )) {
+
+            throw std::runtime_error(
+                "Unable to mount frontend directory"
+            );
+        }
+
 
         // Root endpoint
 

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>PathFinder | Smart Route Planner</title>
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    >
+
+    <link rel="stylesheet" href="./style.css">
+
+</head>
+
+<body>
+
+    <div class="app">
+
+        <aside class="sidebar">
+
+            <header class="brand">
+
+                <div class="logo">P</div>
+
+                <div>
+                    <h1>Path<span>Finder</span></h1>
+                    <p>Smart Route Planner</p>
+                </div>
+
+            </header>
+
+            <div class="network-info">
+
+                <div class="location">
+                    Dwarka, New Delhi
+                </div>
+
+                <div id="network-stats">
+                    Loading road network...
+                </div>
+
+            </div>
+
+            <section class="section">
+
+                <h2>Plan your route</h2>
+
+                <div class="location-box">
+
+                    <span class="dot start-dot"></span>
+
+                    <div>
+                        <label>Source</label>
+
+                        <p id="source-text">
+                            Click on the map
+                        </p>
+                    </div>
+
+                </div>
+
+                <button
+                    class="swap-button"
+                    id="swap-btn"
+                    type="button"
+                >
+                    ⇅ Swap locations
+                </button>
+
+                <div class="location-box">
+
+                    <span class="dot end-dot"></span>
+
+                    <div>
+                        <label>Destination</label>
+
+                        <p id="destination-text">
+                            Click on the map
+                        </p>
+                    </div>
+
+                </div>
+
+            </section>
+
+            <section class="section">
+
+                <h2>Routing algorithm</h2>
+
+                <div class="algorithm-options">
+
+                    <button
+                        class="algorithm active"
+                        data-algorithm="astar"
+                        type="button"
+                    >
+                        A*
+                    </button>
+
+                    <button
+                        class="algorithm"
+                        data-algorithm="dijkstra"
+                        type="button"
+                    >
+                        Dijkstra
+                    </button>
+
+                    <button
+                        class="algorithm"
+                        data-algorithm="bfs"
+                        type="button"
+                    >
+                        BFS
+                    </button>
+
+                </div>
+
+                <p id="algorithm-description">
+                    Heuristic-based shortest path using
+                    geographical distance.
+                </p>
+
+            </section>
+
+            <div class="actions">
+
+                <button
+                    id="route-btn"
+                    class="primary-button"
+                    type="button"
+                >
+                    Find Route
+                </button>
+
+                <button
+                    id="compare-btn"
+                    class="secondary-button"
+                    type="button"
+                >
+                    Compare Algorithms
+                </button>
+
+                <button
+                    id="reset-btn"
+                    class="reset-button"
+                    type="button"
+                >
+                    Reset Map
+                </button>
+
+            </div>
+
+            <div id="status" role="status">
+                Select a starting location on the map.
+            </div>
+
+            <section
+                id="results"
+                class="results"
+                hidden
+            ></section>
+
+            <footer>
+                C++17 Routing Engine · OpenStreetMap
+            </footer>
+
+        </aside>
+
+        <main class="map-container">
+
+            <div id="map"></div>
+
+            <div class="map-badge">
+                <span id="connection-dot"></span>
+                <span id="connection-text">
+                    Connecting...
+                </span>
+            </div>
+
+        </main>
+
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+    </script>
+
+    <script src="./script.js"></script>
+
+</body>
+
+</html>
