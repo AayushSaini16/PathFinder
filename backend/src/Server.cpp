@@ -36,6 +36,78 @@ void sendJson(
     );
 }
 
+// Convert routing results into JSON
+
+json buildRouteResponse(
+    const RouteResult& result,
+    const Graph& graph,
+    const GeometryStore& geometryStore
+) {
+
+    json data = {
+
+        {"algorithm", result.algorithm},
+
+        {"found", result.found},
+
+        {"nodes_explored", result.nodesExplored},
+
+        {"execution_time_ms", result.executionTimeMs}
+    };
+
+    if (!result.found) {
+
+        data["message"] = "No route available";
+
+        return data;
+    }
+
+    // Obtain actual geographical road geometry
+
+    const auto geometry =
+        geometryStore.getRouteGeometry(
+            result,
+            graph
+        );
+
+    json coordinates = json::array();
+
+    for (const auto& point : geometry) {
+
+        coordinates.push_back({
+
+            point.latitude,
+
+            point.longitude
+        });
+    }
+
+    data["source"] = result.path.front();
+
+    data["destination"] = result.path.back();
+
+    data["distance_metres"] =
+        result.totalDistance;
+
+    data["distance_km"] =
+        result.totalDistance / 1000.0;
+
+    data["road_segments"] =
+        result.edgeIds.size();
+
+    data["path"] = result.path;
+
+    data["edge_ids"] = result.edgeIds;
+
+    data["geometry_points"] =
+        coordinates.size();
+
+    data["coordinates"] =
+        std::move(coordinates);
+
+    return data;
+}
+
 
 int main() {
 
@@ -134,7 +206,8 @@ std::cout << "Geometry points: "
     "/api/v1/stats",
     "/api/v1/node/{id}",
     "/api/v1/nearest",
-    "/api/v1/route"
+    "/api/v1/route",
+    "/api/v1/compare"
 }}
                 };
 
@@ -198,6 +271,327 @@ std::cout << "Geometry points: "
                 };
 
                 sendJson(response, data);
+            }
+        );
+
+                // Compare all routing algorithms
+
+        server.Post(
+            "/api/v1/compare",
+
+            [&graph, &geometryStore](
+                const httplib::Request& request,
+                httplib::Response& response
+            ) {
+
+                json body = json::parse(
+                    request.body,
+                    nullptr,
+                    false
+                );
+
+                // Validate JSON
+
+                if (body.is_discarded() ||
+                    !body.is_object()) {
+
+                    sendJson(
+                        response,
+                        {{"error", "Invalid JSON body"}},
+                        400
+                    );
+
+                    return;
+                }
+
+                // Validate required fields
+
+                if (!body.contains("source") ||
+                    !body.contains("destination")) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Source and destination are required"}
+                        },
+                        400
+                    );
+
+                    return;
+                }
+
+                // Validate node ID types and ranges
+
+                auto validId = [](const json& value) {
+
+                    if (value.is_number_unsigned()) {
+
+                        const auto id =
+                            value.get<std::uint64_t>();
+
+                        return id > 0 &&
+                            id <= static_cast<std::uint64_t>(
+                                std::numeric_limits<NodeId>::max()
+                            );
+                    }
+
+                    return value.is_number_integer()
+                        && value.get<NodeId>() > 0;
+                };
+
+                if (!validId(body["source"]) ||
+                    !validId(body["destination"])) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Node IDs must be positive integers"}
+                        },
+                        400
+                    );
+
+                    return;
+                }
+
+                const NodeId source =
+                    body["source"].get<NodeId>();
+
+                const NodeId destination =
+                    body["destination"].get<NodeId>();
+
+                // Check whether nodes exist
+
+                if (!graph.hasNode(source) ||
+                    !graph.hasNode(destination)) {
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Source or destination not found"}
+                        },
+                        404
+                    );
+
+                    return;
+                }
+
+                try {
+
+                    // Execute BFS
+
+                    const RouteResult bfs =
+                        Algorithms::bfs(
+                            graph,
+                            source,
+                            destination
+                        );
+
+                    // Execute Dijkstra
+
+                    const RouteResult dijkstra =
+                        Algorithms::dijkstra(
+                            graph,
+                            source,
+                            destination
+                        );
+
+                    // Execute A*
+
+                    const RouteResult astar =
+                        Algorithms::aStar(
+                            graph,
+                            source,
+                            destination
+                        );
+
+                    // Verify reachability agreement
+
+                    if (bfs.found != dijkstra.found ||
+                        astar.found != dijkstra.found) {
+
+                        sendJson(
+                            response,
+                            {
+                                {"error",
+                                 "Routing consistency check failed"}
+                            },
+                            500
+                        );
+
+                        return;
+                    }
+
+                    if (!dijkstra.found) {
+
+                        sendJson(
+                            response,
+                            {
+                                {"found", false},
+
+                                {"error",
+                                 "No route available"}
+                            },
+                            404
+                        );
+
+                        return;
+                    }
+
+                    // Verify shortest-distance agreement
+
+                    const double difference =
+                        std::abs(
+                            dijkstra.totalDistance -
+                            astar.totalDistance
+                        );
+
+                    if (difference > 1e-6) {
+
+                        sendJson(
+                            response,
+                            {
+                                {"error",
+                                 "Shortest distance mismatch"}
+                            },
+                            500
+                        );
+
+                        return;
+                    }
+
+                    // Calculate geographical distance
+
+                    const double directDistance =
+                        GeoUtils::haversine(
+                            graph.getNode(source),
+                            graph.getNode(destination)
+                        );
+
+                    // Build comparison metrics
+
+                    json comparison;
+
+                    comparison["distance_agreement"] =
+                        true;
+
+                    comparison["direct_distance_metres"] =
+                        directDistance;
+
+                    comparison["distance_saved_metres"] =
+                        bfs.totalDistance -
+                        dijkstra.totalDistance;
+
+                    // BFS extra distance percentage
+
+                    if (dijkstra.totalDistance > 0.0) {
+
+                        comparison["bfs_extra_distance_percent"] =
+                            100.0 * (
+                                bfs.totalDistance /
+                                dijkstra.totalDistance
+                                - 1.0
+                            );
+
+                    } else {
+
+                        comparison["bfs_extra_distance_percent"] =
+                            nullptr;
+                    }
+
+                    // Node exploration reduction
+
+                    if (dijkstra.nodesExplored > 0) {
+
+                        comparison["node_reduction_percent"] =
+                            100.0 * (
+                                1.0 -
+                                static_cast<double>(
+                                    astar.nodesExplored
+                                ) /
+                                dijkstra.nodesExplored
+                            );
+                    }
+
+                    // Execution time comparison
+
+                    if (dijkstra.executionTimeMs > 0.0 &&
+                        astar.executionTimeMs > 0.0) {
+
+                        comparison["time_reduction_percent"] =
+                            100.0 * (
+                                1.0 -
+                                astar.executionTimeMs /
+                                dijkstra.executionTimeMs
+                            );
+
+                        comparison["speedup"] =
+                            dijkstra.executionTimeMs /
+                            astar.executionTimeMs;
+
+                    } else {
+
+                        comparison["time_reduction_percent"] =
+                            nullptr;
+
+                        comparison["speedup"] =
+                            nullptr;
+                    }
+
+                    // Construct response
+
+                    json data;
+
+                    data["found"] = true;
+
+                    data["source"] = source;
+
+                    data["destination"] = destination;
+
+                    data["results"]["bfs"] =
+                        buildRouteResponse(
+                            bfs,
+                            graph,
+                            geometryStore
+                        );
+
+                    data["results"]["dijkstra"] =
+                        buildRouteResponse(
+                            dijkstra,
+                            graph,
+                            geometryStore
+                        );
+
+                    data["results"]["astar"] =
+                        buildRouteResponse(
+                            astar,
+                            graph,
+                            geometryStore
+                        );
+
+                    data["comparison"] =
+                        std::move(comparison);
+
+                    sendJson(response, data);
+
+                } catch (const std::exception& error) {
+
+                    std::cerr
+                        << "Comparison API error: "
+                        << error.what()
+                        << '\n';
+
+                    sendJson(
+                        response,
+                        {
+                            {"error",
+                             "Unable to compare routes"}
+                        },
+                        500
+                    );
+                }
             }
         );
 
