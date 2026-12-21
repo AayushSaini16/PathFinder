@@ -62,6 +62,8 @@ RouteResult Algorithms::dijkstra(
 
     std::unordered_map<NodeId, NodeId> parent;
 
+    std::unordered_map<NodeId, std::int64_t> parentEdge;
+
     // Initialize source
 
     distance[source] = 0.0;
@@ -117,6 +119,8 @@ RouteResult Algorithms::dijkstra(
 
                 parent[neighbor] = current;
 
+                parentEdge[neighbor] = edge.edgeId;
+
                 minHeap.emplace(
                     newDistance,
                     neighbor
@@ -135,6 +139,10 @@ RouteResult Algorithms::dijkstra(
 
             result.path.push_back(current);
 
+            result.edgeIds.push_back(
+    parentEdge.at(current)
+);
+
             current = parent.at(current);
         }
 
@@ -144,6 +152,11 @@ RouteResult Algorithms::dijkstra(
             result.path.begin(),
             result.path.end()
         );
+
+        std::reverse(
+    result.edgeIds.begin(),
+    result.edgeIds.end()
+);
     }
 
     finish();

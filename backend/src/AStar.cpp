@@ -73,6 +73,8 @@ RouteResult Algorithms::aStar(
 
     std::unordered_map<NodeId, NodeId> parent;
 
+    std::unordered_map<NodeId, std::int64_t> parentEdge;
+
     gScore[source] = 0.0;
 
     minHeap.emplace(
@@ -137,6 +139,8 @@ RouteResult Algorithms::aStar(
 
                 parent[neighbor] = current;
 
+                parentEdge[neighbor] = edge.edgeId;
+
                 const double fScore =
                     tentativeG + heuristic(neighbor);
 
@@ -159,6 +163,10 @@ RouteResult Algorithms::aStar(
 
             result.path.push_back(current);
 
+            result.edgeIds.push_back(
+    parentEdge.at(current)
+);
+
             current = parent.at(current);
         }
 
@@ -168,6 +176,11 @@ RouteResult Algorithms::aStar(
             result.path.begin(),
             result.path.end()
         );
+
+        std::reverse(
+    result.edgeIds.begin(),
+    result.edgeIds.end()
+);
     }
 
     finish();

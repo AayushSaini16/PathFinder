@@ -3,6 +3,7 @@
 #include "Graph.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,8 @@ struct RouteResult {
     std::string algorithm;
 
     std::vector<NodeId> path;
+
+    std::vector<std::int64_t> edgeIds;
 
     double totalDistance = 0.0;
 

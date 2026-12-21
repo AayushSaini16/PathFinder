@@ -49,6 +49,8 @@ RouteResult Algorithms::bfs(
 
     std::unordered_map<NodeId, NodeId> parent;
 
+    std::unordered_map<NodeId, std::int64_t> parentEdge;
+
     std::unordered_map<NodeId, double> edgeDistance;
 
     // Initialize source
@@ -99,6 +101,8 @@ RouteResult Algorithms::bfs(
 
             parent[neighbor] = current;
 
+            parentEdge[neighbor] = edge.edgeId;
+
             // Store selected road distance
 
             edgeDistance[neighbor] = edge.distance;
@@ -119,6 +123,10 @@ RouteResult Algorithms::bfs(
 
             result.path.push_back(current);
 
+            result.edgeIds.push_back(
+    parentEdge.at(current)
+);
+
             result.totalDistance +=
                 edgeDistance.at(current);
 
@@ -134,6 +142,11 @@ RouteResult Algorithms::bfs(
             result.path.begin(),
             result.path.end()
         );
+
+        std::reverse(
+    result.edgeIds.begin(),
+    result.edgeIds.end()
+);
     }
 
     finish();

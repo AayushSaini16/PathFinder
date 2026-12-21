@@ -16,6 +16,7 @@ add_library(routing_engine STATIC
     src/AStar.cpp
     src/GeoUtils.cpp
     src/DataLoader.cpp
+    src/GeometryStore.cpp
 )
 
 target_include_directories(

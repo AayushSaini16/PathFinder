@@ -15,6 +15,8 @@
 #include <cmath>
 #include <limits>
 
+#include "GeometryStore.hpp"
+
 using json = nlohmann::json;
 
 
@@ -70,6 +72,29 @@ int main() {
 
         const auto edgeCount =
             graph.getEdgeCount();
+
+        std::cout << "Loading road geometry...\n";
+
+GeometryStore geometryStore;
+
+geometryStore.load(
+    "data/geometry.csv"
+);
+
+if (geometryStore.getEdgeCount() != edgeCount) {
+
+    throw std::runtime_error(
+        "Graph and geometry edge counts differ"
+    );
+}
+
+std::cout << "Geometry edges: "
+          << geometryStore.getEdgeCount()
+          << '\n';
+
+std::cout << "Geometry points: "
+          << geometryStore.getPointCount()
+          << '\n';
 
         std::cout << "Nodes: "
                   << nodeCount << '\n';
@@ -346,7 +371,7 @@ int main() {
         server.Post(
             "/api/v1/route",
 
-            [&graph](
+            [&graph , &geometryStore](
                 const httplib::Request& request,
                 httplib::Response& response
             ) {
@@ -513,20 +538,44 @@ int main() {
 
                 // Convert junction IDs into coordinates
 
-                json coordinates = json::array();
+               // Retrieve actual road geometry
 
-                for (NodeId id : result.path) {
+json coordinates = json::array();
 
-                    const Node& node =
-                        graph.getNode(id);
+try {
 
-                    coordinates.push_back({
+    const auto routeGeometry =
+        geometryStore.getRouteGeometry(
+            result,
+            graph
+        );
 
-                        node.latitude,
+    for (const auto& point : routeGeometry) {
 
-                        node.longitude
-                    });
-                }
+        coordinates.push_back({
+
+            point.latitude,
+
+            point.longitude
+        });
+    }
+
+} catch (const std::exception& error) {
+
+    std::cerr << "Geometry error: "
+              << error.what()
+              << '\n';
+
+    sendJson(
+        response,
+        {
+            {"error", "Unable to construct route geometry"}
+        },
+        500
+    );
+
+    return;
+}
 
                 // Construct final response
 
@@ -557,7 +606,11 @@ int main() {
 
                     {"path", result.path},
 
-                    {"coordinates", coordinates}
+{"edge_ids", result.edgeIds},
+
+{"geometry_points", coordinates.size()},
+
+{"coordinates", coordinates}
                 };
 
                 sendJson(response, data);
